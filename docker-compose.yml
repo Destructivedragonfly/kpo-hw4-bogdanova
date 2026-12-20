@@ -1,0 +1,85 @@
+# Вся система: брокер, две базы, три сервиса
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # База сервиса платежей
+  payments-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: payments
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d payments"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # База сервиса заказов
+  orders-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: orders
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d orders"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Сервис платежей
+  payments:
+    build:
+      context: .
+      args:
+        SERVICE: payments
+    environment:
+      DATABASE_URL: postgres://app:app@payments-db:5432/payments
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      payments-db:
+        condition: service_healthy
+    restart: on-failure
+
+  # Сервис заказов
+  orders:
+    build:
+      context: .
+      args:
+        SERVICE: orders
+    environment:
+      DATABASE_URL: postgres://app:app@orders-db:5432/orders
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      orders-db:
+        condition: service_healthy
+    restart: on-failure
+
+  # API Gateway - единственная точка входа, порт 8080
+  gateway:
+    build:
+      context: .
+      args:
+        SERVICE: gateway
+    environment:
+      PAYMENTS_URL: http://payments:8081
+      ORDERS_URL: http://orders:8082
+    ports:
+      - "8080:8080"
+    depends_on:
+      - payments
+      - orders
+    restart: on-failure
