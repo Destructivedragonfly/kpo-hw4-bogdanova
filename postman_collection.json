@@ -1,0 +1,93 @@
+{
+  "info": {
+    "name": "VyshMarket",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "userId", "value": "user-1" },
+    { "key": "orderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Payments: создать счёт",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "X-User-Id", "value": "{{userId}}" }],
+        "url": "{{baseUrl}}/accounts"
+      }
+    },
+    {
+      "name": "2. Payments: пополнить счёт",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "X-User-Id", "value": "{{userId}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 100000\n}" },
+        "url": "{{baseUrl}}/accounts/topup"
+      }
+    },
+    {
+      "name": "3. Payments: баланс",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-User-Id", "value": "{{userId}}" }],
+        "url": "{{baseUrl}}/accounts/balance"
+      }
+    },
+    {
+      "name": "4. Orders: создать заказ",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Запоминаем id заказа для следующих запросов",
+              "pm.collectionVariables.set('orderId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "X-User-Id", "value": "{{userId}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 30000,\n  \"description\": \"Новогодняя ёлка\"\n}" },
+        "url": "{{baseUrl}}/orders"
+      }
+    },
+    {
+      "name": "5. Orders: статус заказа (NEW -> FINISHED/CANCELLED)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-User-Id", "value": "{{userId}}" }],
+        "url": "{{baseUrl}}/orders/{{orderId}}"
+      }
+    },
+    {
+      "name": "6. Orders: список заказов",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-User-Id", "value": "{{userId}}" }],
+        "url": "{{baseUrl}}/orders"
+      }
+    },
+    {
+      "name": "7. Сценарий отказа: заказ без счёта (станет CANCELLED)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "X-User-Id", "value": "user-without-account" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 500,\n  \"description\": \"Нет счёта\"\n}" },
+        "url": "{{baseUrl}}/orders"
+      }
+    }
+  ]
+}
